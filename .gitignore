@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.env
+*.pem
+data/
+claims_pack/
+CLAUDE.md
