@@ -11,9 +11,9 @@ import time
 
 from app import db, policies
 
-MODEL = os.getenv("OPENAI_MODEL", "gpt-5-mini")
+MODEL = os.getenv("OPENAI_MODEL", "gpt-6-luna")
 # US dollars per million tokens, and rupees per dollar: used for cost per claim.
-PRICE_IN, PRICE_OUT = float(os.getenv("OPENAI_PRICE_IN", "0.25")), float(os.getenv("OPENAI_PRICE_OUT", "2.0"))
+PRICE_IN, PRICE_OUT = float(os.getenv("OPENAI_PRICE_IN", "0.10")), float(os.getenv("OPENAI_PRICE_OUT", "0.50"))
 RUPEES_PER_DOLLAR = float(os.getenv("RUPEES_PER_DOLLAR", "90"))
 
 PROMPT = """You help an insurance claims officer in India understand how policy clauses apply to one claim.
