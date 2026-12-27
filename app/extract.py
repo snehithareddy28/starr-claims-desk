@@ -191,6 +191,10 @@ def read_bill(page):
         return min(near, key=lambda a: abs(a["y"] - line["y"])) if near else None
 
     items, used, total = [], [], None
+    beside = amount_beside(totals[-1]) if totals else None
+    if beside:  # read the total first, so its amount is never mistaken for an item
+        used.append(id(beside))
+        total = field(page, parse_amount(beside["text"]), beside["box"])
     for line in lines:
         if not top < line["y"] < bottom - 5 or line["box"][0] > page["width"] * 0.5:
             continue
@@ -207,19 +211,10 @@ def read_bill(page):
                           "source": field(page, line["text"], box)})
         elif len(squash(line["text"])) > 3 and "amount" not in squash(line["text"]):
             problems.append(f"No amount could be read for '{line['text']}'")
-    if not totals and amounts and items:  # the word TOTAL was unreadable: is the last number the sum?
-        last = max(amounts, key=lambda a: a["y"])
-        if id(last) not in used and parse_amount(last["text"]) == sum(i["amount"] for i in items):
-            used.append(id(last))
-            total = field(page, parse_amount(last["text"]), last["box"])
     for a in amounts:
         if top + 10 < a["y"] < bottom - 10 and id(a) not in used:
             problems.append(f"The amount {a['text']} has no readable item name")
 
-    if totals:
-        beside = amount_beside(totals[-1])
-        if beside:
-            total = field(page, parse_amount(beside["text"]), beside["box"])
     if total is None:
         problems.append("The bill's printed total could not be read")
     return items, total, problems
