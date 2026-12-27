@@ -4,8 +4,9 @@ Helps health insurance officers decide claims faster. It reads the scanned docum
 
 Built for India AI Open, Round 2 (Forward Deployed Engineer, Scale) by Snehitha.
 
-- **Live link:** not deployed yet
+- **Live link:** https://starr-claims.tail2e2a5a.ts.net (runs on a laptop, so it is only up while that laptop is on)
 - **Test logins:** `asha` or `ravi`, both with the password `claims-d6e40b` (demo data only)
+- **Demo video:** [docs/demo.mp4](docs/demo.mp4) (52 seconds, captions, no sound)
 - **More:** [Architecture](ARCHITECTURE.md) · [Rollout plan](docs/ROLLOUT.md) · [Changelog](CHANGELOG.md)
 
 ## Try it
@@ -39,6 +40,7 @@ Built for India AI Open, Round 2 (Forward Deployed Engineer, Scale) by Snehitha.
 | Field F1 (name, dates, diagnosis, total) | 0.99 |
 | 2027 change-request cases, **before** the change | 2 of 8 |
 | 2027 change-request cases, **after** the change | 8 of 8 |
+| All 60 sample claims | All processed; 7 sent to an officer, each with a fraud flag |
 | LLM cost per claim | About ₹0.05 to ₹0.07 (2 claims measured) |
 
 **Read these with care.** We checked the rules against the same 20 gold claims while building, so new claims may score lower. The one field miss is CLM016's discharge date: its documents print a date before admission, which the app flags as impossible.
@@ -68,7 +70,9 @@ uvicorn app.main:app --port 9000 --env-file .env
 
 `app.policies` loads the clause text from the policy PDFs, which are not in this repo. `OPENAI_API_KEY` is optional: without it, only the plain-language explanations are missing.
 
-For a server, `deploy/setup.sh` sets up a fresh Ubuntu 24.04 machine with HTTPS and automatic restarts.
+The live link runs on a Windows laptop: `deploy/run_windows.ps1` keeps the app running and Tailscale Funnel gives it a public HTTPS address.
+
+For a server, `deploy/setup.sh` sets up a fresh Ubuntu 24.04 machine with HTTPS and automatic restarts. We wrote it for a cloud server but have not run it on one yet.
 
 ## Test hook
 

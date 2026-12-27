@@ -57,7 +57,7 @@ The workbench already shows the turnaround and override figures.
 
 | Data | Where it is handled |
 |---|---|
-| Scans, extracted fields, decisions, audit log | On one server. Production must run in an India region. |
+| Scans, extracted fields, decisions, audit log | On one machine: today a laptop in India. Production must run in an India cloud region. |
 | Reading the scans (OCR) | On that same server. No page image is sent to another company. |
 | Policy clauses, diagnosis, bill items and amounts | Sent to OpenAI to write the explanations. Names, policy numbers and scans are not sent. |
 | Decisions | Sent to Starr Health's core system. |
