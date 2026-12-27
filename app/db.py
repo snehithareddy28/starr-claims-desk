@@ -29,6 +29,9 @@ CREATE TABLE IF NOT EXISTS bills (  -- lets us spot the same bill in two claims
     claim INTEGER NOT NULL REFERENCES claims(id), claim_id TEXT NOT NULL,
     bill_key TEXT NOT NULL, PRIMARY KEY (claim, bill_key)
 );
+CREATE TABLE IF NOT EXISTS hospitals (  -- network status, as set by officers
+    name TEXT PRIMARY KEY, network INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS pushes (  -- decisions sent to the core system
     claim INTEGER PRIMARY KEY REFERENCES claims(id), request_id TEXT UNIQUE NOT NULL,
     status TEXT NOT NULL, reference TEXT, core_status TEXT, error TEXT, updated_at TEXT

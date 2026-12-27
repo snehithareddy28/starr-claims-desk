@@ -6,3 +6,4 @@ __pycache__/
 data/
 claims_pack/
 CLAUDE.md
+*.log

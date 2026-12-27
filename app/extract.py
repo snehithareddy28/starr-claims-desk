@@ -23,6 +23,10 @@ NON_PAYABLE = ["Admission kit", "Toiletries", "Attendant charges", "Documentatio
 PROPORTIONATE = ["Nursing charges", "Doctor visit charges", "Surgeon fees", "Anaesthetist fees", "OT charges"]
 KNOWN_ITEMS = ["Room rent", "ICU charges", *PROPORTIONATE, "Pharmacy", "Implants", "Consumables",
                "Diagnostics", *NON_PAYABLE]
+KNOWN_DIAGNOSES = ["Dengue fever", "Typhoid fever", "Pneumonia", "Acute appendicitis", "Fracture of radius", "Cataract",
+                   "Inguinal hernia", "Knee replacement", "Osteoarthritis of knee", "Hysterectomy", "Uterine fibroid",
+                   "Kidney stone", "Renal calculus", "Chronic kidney disease", "Acute gastroenteritis", "Tonsillitis",
+                   "Chronic tonsillitis", "Malaria", "Viral fever", "Acute bronchitis", "Gallstones"]
 MAX_PAGES = 60
 
 _ocr = None
@@ -46,7 +50,8 @@ def read_file(path, image_dir=None, image_name="page"):
             with _ocr_lock:
                 if _ocr is None:
                     from rapidocr_onnxruntime import RapidOCR
-                    _ocr = RapidOCR(use_cls=False)
+                    # 1400 pixels is enough to read these scans and keeps memory near 450 MB.
+                    _ocr = RapidOCR(use_cls=False, max_side_len=1400)
                 found, _ = _ocr(image)
             lines = [{"text": text, "quad": [[float(x), float(y)] for x, y in quad]}
                      for quad, text, _score in (found or [])]
@@ -163,9 +168,10 @@ def clean_name(text):
     return re.sub(r"(?<=[a-z])(?=[A-Z])", " ", text).strip()  # "VenkatPillai" -> "Venkat Pillai"
 
 
-def item_name(text):
-    best = max(KNOWN_ITEMS, key=lambda known: alike(text, known))
-    return best if alike(text, best) >= 0.8 else text.strip()
+def tidy(text, known, needed):
+    """Swap in the known spelling if it is close enough: 'Acuteappendicitis' -> 'Acute appendicitis'."""
+    best = max(known, key=lambda k: alike(text, k))
+    return best if alike(text, best) >= needed else text.strip()
 
 
 def read_bill(page):
@@ -192,13 +198,13 @@ def read_bill(page):
         joined = re.match(r"(.*?[A-Za-z)])\s*([\d,]+\.\d\d)$", line["text"])  # name and amount in one piece
         amount = None if joined else amount_beside(line)
         if joined:
-            items.append({"name": item_name(joined[1]), "amount": parse_amount(joined[2]),
+            items.append({"name": tidy(joined[1], KNOWN_ITEMS, 0.8), "amount": parse_amount(joined[2]),
                           "source": field(page, line["text"], line["box"])})
         elif amount:
             used.append(id(amount))
             box = [line["box"][0], min(line["box"][1], amount["box"][1]),
                    amount["box"][2], max(line["box"][3], amount["box"][3])]
-            items.append({"name": item_name(line["text"]), "amount": parse_amount(amount["text"]),
+            items.append({"name": tidy(line["text"], KNOWN_ITEMS, 0.8), "amount": parse_amount(amount["text"]),
                           "source": field(page, line["text"], box)})
         elif len(squash(line["text"])) > 3 and "amount" not in squash(line["text"]):
             problems.append(f"No amount could be read for '{line['text']}'")
@@ -262,7 +268,8 @@ def extract(pages):
     for page in by_kind("discharge"):
         text, box = find_value(page, "Diagnosis", "Final diagnosis")
         if text and not diagnosis:
-            diagnosis = field(page, re.sub(r"\s*\(.*$", "", text).strip(), box)
+            name = re.sub(r"\s*\(.*$", "", text)  # drop the code: "Pneumonia (J18.9)"
+            diagnosis = field(page, tidy(name, KNOWN_DIAGNOSES, 0.92), box)
         text, box = find_value(page, "Procedure")
         if text and not procedure:
             procedure = field(page, text, box)
