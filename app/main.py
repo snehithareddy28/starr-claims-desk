@@ -1,12 +1,17 @@
 """The web app. This file holds the test hook and /health; the officer pages are in workbench.py."""
 import json
 import os
+import secrets
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from starlette.middleware.sessions import SessionMiddleware
 
-from app import db, worker
+from app import db, pushes, workbench, worker
 from app.download import name_from
 
 
@@ -15,10 +20,21 @@ async def lifespan(_app):
     db.setup()
     if os.getenv("RUN_WORKER", "1") == "1":
         worker.start()
+        pushes.start()
     yield
 
 
 app = FastAPI(title="Starr Claims Copilot", lifespan=lifespan, docs_url=None, redoc_url=None)
+# Without SESSION_SECRET a random one is used, which just logs everyone out on a restart.
+app.add_middleware(SessionMiddleware, secret_key=os.getenv("SESSION_SECRET") or secrets.token_hex(32),
+                   same_site="lax", https_only=os.getenv("PUBLIC_URL", "").startswith("https"), max_age=12 * 3600)
+app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
+app.include_router(workbench.router)
+
+
+@app.exception_handler(workbench.LoginNeeded)
+def go_to_login(_request, _error):
+    return RedirectResponse("/login", 303)
 
 
 @app.get("/health")

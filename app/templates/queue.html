@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Queue{% endblock %}
+{% block refresh %}{% if busy %}<meta http-equiv="refresh" content="6">{% endif %}{% endblock %}
+{% block main %}
+<dl class="metrics">
+  {% for name, number in metrics.items() %}<div><dt>{{ name }}</dt><dd>{{ number }}</dd></div>{% endfor %}
+</dl>
+<div class="tabs">
+  {% for key, label in (("open", "Open"), ("decided", "Decided"), ("all", "All")) %}
+  <a href="/?show={{ key }}" {% if show == key %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+</div>
+{% if claims %}
+<div class="scroll"><table>
+  <thead><tr><th>Claim</th><th>Patient</th><th>Type</th><th class="num">Billed</th><th class="num">Payable</th>
+    <th>Recommended</th><th>Fraud signals</th><th>Status</th></tr></thead>
+  <tbody>
+  {% for c in claims %}{% set r = c.result %}
+  <tr>
+    <td><a href="/claims/{{ c.id }}">{{ c.claim_id }}</a></td>
+    <td>{{ r.fields.patient_name or "Not read" if r else "–" }}</td>
+    <td>{{ {"daycare": "Day care", "inpatient": "Inpatient"}[r.claim_type] if r else "–" }}</td>
+    <td class="num">{{ r.total_billed|rupees if r else "–" }}</td>
+    <td class="num">{{ r.payable_amount|rupees if r else "–" }}</td>
+    <td>{% if r %}<span class="tag {{ r.decision }}">{{ r.decision }}</span>{% else %}–{% endif %}</td>
+    <td>{% if r %}{% for f in r.fraud_flags %}{{ flag_text[f] }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}</td>
+    <td>{% if c.final_decision %}{{ c.final_decision|capitalize }} by {{ c.decided_by }}{% if c.push == "confirmed" %}, in core{% elif c.push in ("mismatch", "refused") %}, core problem{% endif %}
+      {% elif c.status == "ready" %}Needs a decision
+      {% elif c.status == "failed" %}Failed
+      {% else %}{{ c.step }} ({{ c.progress }}%){% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% else %}<p class="card">No claims here. <a href="/upload">Upload a claim</a> to start.</p>{% endif %}
+{% endblock %}

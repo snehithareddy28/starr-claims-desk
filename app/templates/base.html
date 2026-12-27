@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{% block refresh %}{% endblock %}
+<title>{% block title %}Claims{% endblock %} · Starr Health</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+{% if officer %}
+<header>
+  <a class="brand" href="/">Starr Claims</a>
+  <nav><a href="/">Queue</a> <a href="/upload">New claim</a></nav>
+  <form method="post" action="/logout"><span>{{ officer }}</span> <button class="plain">Log out</button></form>
+</header>
+{% endif %}
+<main>{% block main %}{% endblock %}</main>
+</body>
+</html>

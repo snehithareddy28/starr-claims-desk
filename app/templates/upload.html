@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}New claim{% endblock %}
+{% block main %}
+<form class="card narrow" method="post" enctype="multipart/form-data">
+  <h1>New claim</h1>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <label>Claim ID <input name="claim_id" maxlength="100" required></label>
+  <label>Policy number <input name="policy_number" maxlength="100" placeholder="STH2400074" required></label>
+  <label>Is the hospital in the network?
+    <select name="network">
+      <option value="unknown">Don't know yet</option><option value="yes">Yes</option><option value="no">No</option>
+    </select></label>
+  <label>Documents <input name="files" type="file" accept=".pdf,.jpg,.jpeg,.png" multiple required></label>
+  <p class="hint">PDF, JPG or PNG, in any order. The app works out what each page is.</p>
+  <button>Upload and read</button>
+</form>
+{% endblock %}

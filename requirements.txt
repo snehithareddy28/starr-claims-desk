@@ -9,3 +9,4 @@ rapidocr-onnxruntime
 opencv-python-headless
 numpy
 openai
+python-dotenv

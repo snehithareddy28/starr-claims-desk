@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}{{ claim.claim_id }}{% endblock %}
+{% block refresh %}{% if claim.status in ("queued", "processing") %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
+{% macro source(s, text) %}<button type="button" class="source" data-image="{{ s.image }}" data-width="{{ s.width }}" data-height="{{ s.height }}" data-box="{{ s.box|join(',') }}" title="Show on {{ s.file }}">{{ text }}</button>{% endmacro %}
+{% block main %}
+{% set r = claim.result %}
+<div class="title"><h1>{{ claim.claim_id }}</h1><span>Policy {{ claim.policy_number }}</span>
+{% if r %}<span class="tag {{ r.decision }}">{{ r.decision }}</span><span class="tag">{{ "Day care" if r.claim_type == "daycare" else "Inpatient" }}</span>{% endif %}</div>
+{% if message %}<p class="notice" role="status">{{ message }}</p>{% endif %}
+
+{% if claim.status in ("queued", "processing") %}
+<div class="card"><p>{{ claim.step }}</p><progress max="100" value="{{ claim.progress }}">{{ claim.progress }}%</progress>
+{% if claim.error %}<p class="hint">Last problem: {{ claim.error }}</p>{% endif %}</div>
+{% elif claim.status == "failed" %}
+<div class="card"><p class="error">This claim could not be read: {{ claim.error }}</p>
+<form method="post" action="/claims/{{ claim.id }}/retry"><button>Try again</button></form></div>
+{% else %}
+{% set x = claim.extraction %}
+<div class="split">
+<div>
+  <section class="card">
+    <h2>{% if claim.final_decision %}Decided: {{ claim.final_decision }}, {{ claim.final_amount|rupees }}{% else %}Recommended: {{ r.decision }}, {{ r.payable_amount|rupees }} of {{ r.total_billed|rupees }}{% endif %}</h2>
+    <p>{{ r.reason }}</p>
+    {% if claim.final_decision %}
+      <p>By {{ claim.decided_by }}{% if claim.overridden %}, changing the recommendation ({{ r.decision }}, {{ r.payable_amount|rupees }}){% endif %}.{% if claim.officer_reason %} Reason: {{ claim.officer_reason }}{% endif %}</p>
+      {% if push %}<p>Core system: <strong>{{ {"pending": "waiting to send", "sent": "sent, checking", "confirmed": "recorded and matches", "mismatch": "does not match", "refused": "refused"}[push.status] }}</strong>{% if push.reference %}, reference {{ push.reference }}{% endif %}{% if push.error %}<br><span class="error">{{ push.error }}</span>{% endif %}</p>
+      <form method="post" action="/claims/{{ claim.id }}/reconcile"><button class="plain">Check with the core system again</button></form>{% endif %}
+    {% else %}
+      {% if r.decision != "query" %}
+      <form method="post" action="/claims/{{ claim.id }}/decide"><input type="hidden" name="action" value="accept">
+        <button>Accept: {{ r.decision }} {{ r.payable_amount|rupees }}</button></form>{% endif %}
+      <details {% if r.decision == "query" %}open{% endif %}><summary>{{ "Make a decision" if r.decision == "query" else "Override" }}</summary>
+      <form method="post" action="/claims/{{ claim.id }}/decide"><input type="hidden" name="action" value="override">
+        <label>Decision <select name="decision" required><option value="">Choose</option><option value="approve">Approve</option><option value="partial">Partial</option><option value="reject">Reject</option><option value="query">Query (ask for more)</option></select></label>
+        <label>Amount to pay (₹) <input name="amount" inputmode="numeric" value="{{ r.payable_amount }}"></label>
+        <label>Reason <textarea name="reason" rows="2" maxlength="500" required></textarea></label>
+        <button>Save decision</button></form></details>
+    {% endif %}
+  </section>
+
+  {% if r.fraud_flags or r.checks %}
+  <section class="card warn"><h2>Check before deciding</h2><ul>
+    {% for f, reasons in r.fraud_flags.items() %}{% for reason in reasons %}<li><strong>{{ flag_text[f] }}:</strong> {{ reason }}</li>{% endfor %}{% endfor %}
+    {% for c in r.checks %}<li>{{ c }}</li>{% endfor %}</ul></section>
+  {% endif %}
+
+  <section class="card"><h2>What was read</h2><p class="hint">Select a value to see it on the scan.</p>
+    <table class="facts">
+    {% for name, label in (("patient_name", "Patient"), ("age", "Age"), ("admission_date", "Admitted"), ("discharge_date", "Discharged"), ("diagnosis", "Diagnosis"), ("procedure", "Procedure")) %}
+      <tr><th>{{ label }}</th><td>{% if x.fields[name] %}{{ source(x.fields[name], x.fields[name].value) }}{% else %}Not read{% endif %}</td></tr>{% endfor %}
+    {% for b in x.bills %}
+      <tr><th>Bill {{ b.number }}</th><td>{{ b.hospital }}{% if b.total %}, total {{ source(b.total, b.total.value|rupees) }}{% endif %}{% if b.room %}<br>{{ source(b.room, b.room.value) }}{% endif %}</td></tr>{% endfor %}
+      <tr><th>Policy</th><td>{% if claim.member %}{{ claim.member.name }}, {{ claim.member.age }}, {{ claim.member.plan|capitalize }} plan, {{ claim.member.sum_insured|rupees }} insured, since {{ claim.member.start_date }}{% else %}Not found in the core system{% endif %}</td></tr>
+      <tr><th>Network hospital</th><td>{{ {None: "Unknown", 1: "Yes", 0: "No"}[claim.network] }}
+        {% if not claim.final_decision %}<form class="inline" method="post" action="/claims/{{ claim.id }}/network">
+        <button class="plain" name="network" value="yes">Set yes</button> <button class="plain" name="network" value="no">Set no</button></form>{% endif %}</td></tr>
+    </table></section>
+
+  <section class="card"><h2>How the amount was worked out</h2>
+    <p class="hint">Rules version {{ r.rules_version or "–" }}, chosen by admission date.</p>
+    <div class="scroll"><table><thead><tr><th>Item</th><th class="num">Billed</th><th class="num">Payable</th><th>Reason</th></tr></thead><tbody>
+    {% for l in r.lines %}<tr><td>{{ source(l.source, l.name) }}</td><td class="num">{{ l.billed|rupees }}</td><td class="num">{{ l.payable|rupees }}</td><td>{{ l.reason }} <span class="clause">{{ l.clause }}</span></td></tr>{% endfor %}
+    {% for a in r.adjustments %}<tr><td colspan="2">{{ a.name }}</td><td class="num">−{{ (-a.amount)|rupees }}</td><td>{{ a.reason }} <span class="clause">{{ a.clause }}</span></td></tr>{% endfor %}
+    <tr class="sum"><td>Total</td><td class="num">{{ r.total_billed|rupees }}</td><td class="num">{{ r.payable_amount|rupees }}</td><td></td></tr>
+    </tbody></table></div></section>
+
+  <section class="card"><h2>Policy clauses</h2>
+    {% set e = claim.explanation %}
+    {% for c, text in wording.items() %}<details><summary>Clause {{ c }}</summary><p>{{ text or "The policy wording is not loaded." }}</p></details>{% endfor %}
+    {% if e and e.explanations %}<h3>In plain words <span class="hint">written by AI; it cannot change the amount</span></h3>
+      {% for i in e.explanations %}<p>{{ i.text }}<br><q>{{ i.quote }}</q> <span class="clause">{{ i.clause }}</span></p>{% endfor %}{% endif %}
+    {% if e and e.concerns %}<h3>Also worth checking</h3>
+      {% for i in e.concerns %}<p>{{ i.text }}<br><q>{{ i.quote }}</q> <span class="clause">{{ i.clause }}</span></p>{% endfor %}{% endif %}
+    {% if e and e.error %}<p class="hint">AI explanation: {{ e.error }}. The amount is not affected.</p>{% elif not e %}<p class="hint">The AI explanation is not written yet. The amount does not depend on it.</p>{% endif %}
+  </section>
+
+  <section class="card"><h2>History</h2><ol class="history">
+    {% for h in history %}<li><time>{{ h.at[:16]|replace("T", " ") }} UTC</time> <strong>{{ h.actor }}</strong> {{ h.event|replace("_", " ") }}
+      <details><summary>Details</summary><pre>{{ h.detail|tojson(indent=1) }}</pre></details></li>{% endfor %}</ol></section>
+</div>
+
+<aside class="viewer">
+  <div class="thumbs">{% for p in x.pages %}<button type="button" class="plain" data-image="{{ p.image }}" data-width="{{ p.width }}" data-height="{{ p.height }}">{{ loop.index }}. {{ {"bill": "Bill", "discharge": "Discharge summary", "prescription": "Prescription", "id": "ID card", "other": "Other"}[p.kind] }}</button>{% endfor %}</div>
+  <div class="sheet" id="sheet"><img id="scan" alt="Scanned page"><div id="mark" hidden></div></div>
+</aside>
+</div>
+<script>
+// Show a scanned page and draw a box around the text a value was read from.
+const scan = document.getElementById("scan"), mark = document.getElementById("mark");
+function show(button) {
+  const {image, width, height, box} = button.dataset;
+  scan.src = "/claims/{{ claim.id }}/pages/" + image;
+  mark.hidden = !box;
+  if (box) {
+    const [x0, y0, x1, y1] = box.split(",").map(Number), pad = 6;
+    mark.style.left = (x0 - pad) / width * 100 + "%";
+    mark.style.top = (y0 - pad) / height * 100 + "%";
+    mark.style.width = (x1 - x0 + 2 * pad) / width * 100 + "%";
+    mark.style.height = (y1 - y0 + 2 * pad) / height * 100 + "%";
+  }
+  document.querySelectorAll("[data-image]").forEach(b => b.classList.toggle("active", b === button));
+}
+document.querySelectorAll("[data-image]").forEach(b => b.addEventListener("click", () => {
+  show(b);
+  if (innerWidth < 1000) document.getElementById("sheet").scrollIntoView({block: "center"});
+}));
+const first = document.querySelector(".thumbs button");
+if (first) show(first);
+</script>
+{% endif %}
+{% endblock %}
