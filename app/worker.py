@@ -93,10 +93,12 @@ def process(row):
 def decide(row, actor, member_problem=None):
     """Work out the result from what is saved. Also used when an officer sets the network status."""
     claim = db.get_claim(row)
-    # Only EARLIER claims count, and sending the same claim again is not a duplicate.
-    duplicates = [r["claim_id"] for r in db.run(
-        "SELECT DISTINCT b.claim_id FROM bills b JOIN bills mine ON mine.bill_key = b.bill_key "
-        "WHERE mine.claim=? AND b.claim<? AND b.claim_id<>? ORDER BY b.claim_id", row, row, claim["claim_id"])]
+    # A bill belongs to the first claim that used it. Any other claim id with that bill is a duplicate,
+    # but sending the original claim again is not.
+    first_users = db.run(
+        "SELECT claim_id, MIN(claim) FROM bills WHERE bill_key IN (SELECT bill_key FROM bills WHERE claim=?) "
+        "AND claim<=? GROUP BY bill_key", row, row)
+    duplicates = sorted({r["claim_id"] for r in first_users} - {claim["claim_id"]})
     member = json.loads(claim["member"]) if claim["member"] else None
     network = None if claim["network"] is None else bool(claim["network"])
     result = assess(json.loads(claim["extraction"]), member, network, duplicates, member_problem)

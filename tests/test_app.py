@@ -67,10 +67,10 @@ def test_hook_is_off_without_the_flag(client, monkeypatch):
 
 
 def test_only_the_later_claim_is_a_duplicate_and_a_resend_is_not(client):
-    urls = [send(client, "A"), send(client, "A"), send(client, "B")]
+    urls = [send(client, "A"), send(client, "A"), send(client, "B"), send(client, "A")]
     for _ in urls:
         worker.run_one()
-    assert [client.get(u).json()["result"]["fraud_flags"] for u in urls] == [[], [], ["duplicate_bill"]]
+    assert [client.get(u).json()["result"]["fraud_flags"] for u in urls] == [[], [], ["duplicate_bill"], []]
 
 
 def test_core_down_is_retried_and_then_fails(client, monkeypatch):

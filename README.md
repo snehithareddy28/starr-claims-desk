@@ -12,7 +12,7 @@ Built for India AI Open, Round 2 (Forward Deployed Engineer, Scale) by Snehitha.
 ## Try it
 
 1. Log in and choose **New claim**.
-2. Upload one of the sample PDFs from [app/static/samples](app/static/samples). For `CR2.pdf`, use policy `STH2403219` and set the network to **No**.
+2. Upload one of the sample PDFs from [app/static/samples](app/static/samples). For `CR2.pdf`, use claim ID `DEMO-CR2`, policy `STH2403219` and set the network to **No**. With any other claim ID it is flagged as a duplicate, because `DEMO-CR2` already used that bill.
 3. When it is ready, select any value to see where it was read on the scan.
 4. Accept the recommendation, or override it with a reason. The page then shows the core system's reference.
 
@@ -41,7 +41,9 @@ Built for India AI Open, Round 2 (Forward Deployed Engineer, Scale) by Snehitha.
 | 2027 change-request cases, **before** the change | 2 of 8 |
 | 2027 change-request cases, **after** the change | 8 of 8 |
 | All 60 sample claims | All processed; 7 sent to an officer, each with a fraud flag |
-| LLM cost per claim | About ₹0.05 to ₹0.07 (2 claims measured) |
+| Reading a real scanned claim (4 to 5 files) | About 20 seconds, median of 60, on a busy laptop. The slowest took 107 |
+| Policy lookup in the core system | About 4 seconds more, median of 12 sample claims |
+| LLM explanation, written after the result is ready | About 4 seconds and ₹0.02 a claim, 12 sample claims |
 
 **Read these with care.** We checked the rules against the same 20 gold claims while building, so new claims may score lower. The one field miss is CLM016's discharge date: its documents print a date before admission, which the app flags as impossible.
 
@@ -90,7 +92,7 @@ To test with files on your own machine, also set `ALLOW_PRIVATE_URLS=1`. Never s
 
 - **Approve or partial:** a claim is "approve" when at least 95% of the bill is payable. The gold answers approve claims at 98% and call one at 91% partial.
 - **Fraud flags** send a claim to an officer (`query`) and still show the amount, as the gold answers do.
-- **Duplicate bills:** only the later claim is flagged.
+- **Duplicate bills:** a bill belongs to the first claim that used it. Later claims with another ID are flagged; sending the first claim again is not.
 - **Day care before 2027:** `claim_type` is always `inpatient` for earlier admissions, because the type did not exist.
 - **Sum insured:** the core system does not say how much was already used this year, so the full amount is the limit.
 
